@@ -5,7 +5,7 @@
 int bytes_to_read = 0;
 int servo_being_read = -1;
 int servo_commanded_position = 0;
-const int num_servos = 5;
+const int num_servos = 8;
 unsigned long last_read = 0;
 
 Adafruit_PWMServoDriver servos = Adafruit_PWMServoDriver();
@@ -84,7 +84,7 @@ void loop() {
     if (process_input(cmd)) {
         if (cmd.position < 600 || cmd.position > 2400) return;
 
-        Serial.printf("G\n", cmd.position, cmd.servo_id);
+        Serial.printf("ack %d\n", cmd.servo_id);
         servos.writeMicroseconds(cmd.servo_id, cmd.position);
     }
 

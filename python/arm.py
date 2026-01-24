@@ -26,6 +26,7 @@ class RobotArm:
         self.initial_time = time.time() - 2
 
         self.last_commanded_pos = self.IDLE_POS
+        self.iteration = 0
 
         # Visualization
         self.visualizer = None
@@ -76,9 +77,10 @@ class RobotArm:
         print(printify(target), printify(unlimited_deg), printify(cmd_deg), servo_pos)
 
         # Update visualization
-        if self.visualizer:
+        if self.iteration % 10 == 0 and self.visualizer:
             self.visualizer.update(target, cmd_deg, unlimited_deg)
 
+        self.iteration += 1
         return servo_pos
 
     @property
@@ -100,7 +102,7 @@ class RobotArm:
 if __name__ == "__main__":
     serialPort = serial.Serial(port="/dev/cu.usbserial-0001", baudrate=115200)
 
-    arm = RobotArm(0, 0, 0, visualize=True)
+    arm = RobotArm(0, 0, 0, visualize=False)
 
     goals = [
         (8, 0, 2.5),
@@ -111,6 +113,7 @@ if __name__ == "__main__":
     goals.pop(0)
 
     while True:
+        start = time.time()
         cmd = arm.update()
         # print(cmd)
         serialPort.write(f"0{cmd[0]:04d}".encode())
@@ -123,3 +126,8 @@ if __name__ == "__main__":
             print(f"New goal! {goals[0]}")
             arm.set_target(*goals[0])
             goals.pop(0)
+
+        wait = 0.02 - (time.time() - start)
+        if wait > 0:
+            time.sleep(wait)
+            print(f"waiting for {wait:.3f} seconds")
