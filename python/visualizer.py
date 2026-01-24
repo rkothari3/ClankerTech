@@ -2,10 +2,7 @@ import math
 import time
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import Wedge, Circle
-from matplotlib.widgets import Slider
-from mpl_toolkits.mplot3d import Axes3D
-from kinematics import InverseKinematics
+from matplotlib.patches import Wedge
 
 
 class ArmVisualizer:
@@ -35,7 +32,9 @@ class ArmVisualizer:
         # Joint angles display (bottom right)
         self.ax_angles = self.fig.add_subplot(2, 2, 4)
 
-        plt.tight_layout(rect=[0, 0.03, 1, 0.95])
+        plt.tight_layout(rect=(0, 0.03, 1, 0.95))
+        plt.ion()
+        plt.show()
 
     def compute_arm_points(self, angles):
         """Compute 3D points for arm segments given joint angles."""
@@ -77,11 +76,9 @@ class ArmVisualizer:
         """Draw the 3D arm view."""
         self.ax_3d.clear()
 
-        # Compute arm points
         base, shoulder, elbow, end_effector = self.compute_arm_points(angles)
 
         # Draw arm segments
-        # Base to shoulder (vertical post)
         self.ax_3d.plot(
             [base[0], shoulder[0]],
             [base[1], shoulder[1]],
@@ -90,8 +87,6 @@ class ArmVisualizer:
             linewidth=4,
             label="Base",
         )
-
-        # Shoulder to elbow (upper arm)
         self.ax_3d.plot(
             [shoulder[0], elbow[0]],
             [shoulder[1], elbow[1]],
@@ -100,8 +95,6 @@ class ArmVisualizer:
             linewidth=6,
             label="Upper Arm",
         )
-
-        # Elbow to end effector (forearm)
         self.ax_3d.plot(
             [elbow[0], end_effector[0]],
             [elbow[1], end_effector[1]],
@@ -119,12 +112,10 @@ class ArmVisualizer:
             *end_effector, c="green", s=100, marker="^", label="End Effector"
         )
 
-        # Draw target position
+        # Draw target and current positions
         self.ax_3d.scatter(
             *target_pos, c="red", s=150, marker="*", label="Target", alpha=0.8
         )
-
-        # Draw current interpolated position
         self.ax_3d.scatter(
             *current_pos, c="orange", s=100, marker="o", label="Current", alpha=0.8
         )
@@ -136,7 +127,7 @@ class ArmVisualizer:
                 trail[:, 0], trail[:, 1], trail[:, 2], "g--", alpha=0.3, linewidth=1
             )
 
-        # Draw workspace boundary (approximate)
+        # Draw workspace boundary
         max_reach = self.ik.arm_length + self.ik.forearm_length + self.ik.forward_offset
         u = np.linspace(0, 2 * np.pi, 30)
         v = np.linspace(0, np.pi / 2, 15)
@@ -145,16 +136,15 @@ class ArmVisualizer:
         z = max_reach * np.outer(np.ones(np.size(u)), np.cos(v))
         self.ax_3d.plot_wireframe(x, y, z, alpha=0.1, color="gray")
 
-        # Set labels and limits
         self.ax_3d.set_xlabel("X (in)")
         self.ax_3d.set_ylabel("Y (in)")
         self.ax_3d.set_zlabel("Z (in)")
         self.ax_3d.set_title("3D Arm View")
 
         limit = max_reach + 2
-        self.ax_3d.set_xlim([-limit / 2, limit])
-        self.ax_3d.set_ylim([-limit / 2, limit / 2])
-        self.ax_3d.set_zlim([0, limit])
+        self.ax_3d.set_xlim(-limit / 2, limit)
+        self.ax_3d.set_ylim(-limit / 2, limit / 2)
+        self.ax_3d.set_zlim(0, limit)
         self.ax_3d.legend(loc="upper left", fontsize=8)
 
     def draw_top_view(self, current_pos, target_pos, angles):
@@ -164,7 +154,7 @@ class ArmVisualizer:
         a0 = angles[0]
         max_reach = self.ik.arm_length + self.ik.forearm_length + self.ik.forward_offset
 
-        # Draw workspace circle
+        # Draw workspace circles
         theta = np.linspace(0, 2 * np.pi, 100)
         self.ax_top.plot(
             max_reach * np.cos(theta) + self.ik.robot_x,
@@ -173,8 +163,6 @@ class ArmVisualizer:
             alpha=0.3,
             label="Max Reach",
         )
-
-        # Draw minimum reach
         min_reach = abs(self.ik.arm_length - self.ik.forearm_length)
         self.ax_top.plot(
             min_reach * np.cos(theta) + self.ik.robot_x,
@@ -198,17 +186,13 @@ class ArmVisualizer:
             alpha=0.5,
         )
 
-        # Draw base
+        # Draw base, target, current
         self.ax_top.scatter(
             self.ik.robot_x, self.ik.robot_y, c="gray", s=200, marker="s", zorder=5
         )
-
-        # Draw target
         self.ax_top.scatter(
             target_pos[0], target_pos[1], c="red", s=150, marker="*", label="Target"
         )
-
-        # Draw current position
         self.ax_top.scatter(
             current_pos[0],
             current_pos[1],
@@ -231,19 +215,15 @@ class ArmVisualizer:
         self.ax_top.legend(loc="upper right", fontsize=8)
 
         limit = max_reach + 2
-        self.ax_top.set_xlim([-limit / 2, limit])
-        self.ax_top.set_ylim([-limit / 2, limit / 2])
+        self.ax_top.set_xlim(-limit / 2, limit)
+        self.ax_top.set_ylim(-limit / 2, limit / 2)
 
     def draw_side_view(self, current_pos, target_pos, angles, cmd_deg):
         """Draw side view showing arm in the plane of extension."""
         self.ax_side.clear()
 
-        a0, a1, a2 = angles
-
-        # Project to the arm's plane (extension vs height)
         base, shoulder, elbow, end_effector = self.compute_arm_points(angles)
 
-        # Convert to 2D side view (horizontal distance from base, height)
         def to_side_view(point):
             dx = point[0] - self.ik.robot_x
             dy = point[1] - self.ik.robot_y
@@ -283,17 +263,13 @@ class ArmVisualizer:
         self.ax_side.scatter(*shoulder_2d, c="blue", s=80, zorder=5)
         self.ax_side.scatter(*elbow_2d, c="cyan", s=80, zorder=5)
         self.ax_side.scatter(*end_2d, c="green", s=100, marker="^", zorder=5)
-
-        # Draw target and current
         self.ax_side.scatter(*target_2d, c="red", s=150, marker="*", label="Target")
         self.ax_side.scatter(
             *current_2d, c="orange", s=100, marker="o", label="Current"
         )
 
-        # Draw limit zones for shoulder (joint 1)
-        # Shoulder limits: 60 to 150 degrees
-        shoulder_min, shoulder_max = 60, 150
-        for limit_angle in [shoulder_min, shoulder_max]:
+        # Draw shoulder limit lines
+        for limit_angle in [60, 150]:
             rad = math.radians(180 - limit_angle)
             x_end = self.ik.forward_offset + self.ik.arm_length * math.cos(rad)
             y_end = self.ik.base_height + self.ik.arm_length * math.sin(rad)
@@ -313,8 +289,8 @@ class ArmVisualizer:
         self.ax_side.legend(loc="upper right", fontsize=8)
 
         max_reach = self.ik.arm_length + self.ik.forearm_length + self.ik.forward_offset
-        self.ax_side.set_xlim([-2, max_reach + 2])
-        self.ax_side.set_ylim([-2, max_reach])
+        self.ax_side.set_xlim(-2, max_reach + 2)
+        self.ax_side.set_ylim(-2, max_reach)
 
     def draw_angle_gauges(self, cmd_deg, unlimited_deg):
         """Draw joint angle gauges with limits."""
@@ -324,7 +300,6 @@ class ArmVisualizer:
         self.ax_angles.axis("off")
         self.ax_angles.set_title("Joint Angles & Limits", fontweight="bold")
 
-        # Joint configurations
         joints = [
             {
                 "name": "J0: Turntable",
@@ -348,7 +323,7 @@ class ArmVisualizer:
                 "name": "J2: Elbow",
                 "current": cmd_deg[2],
                 "unlimited": unlimited_deg[2],
-                "min": -30,  # Varies with shoulder, using approximate
+                "min": -30,
                 "max": 55,
                 "center": (8, 7),
                 "color": "cyan",
@@ -359,7 +334,7 @@ class ArmVisualizer:
             cx, cy = joint["center"]
             radius = 1.2
 
-            # Draw full range arc (gray background)
+            # Full range arc
             arc_bg = Wedge(
                 (cx, cy),
                 radius,
@@ -371,9 +346,7 @@ class ArmVisualizer:
             )
             self.ax_angles.add_patch(arc_bg)
 
-            # Draw valid range arc
-            # Map angle range to arc degrees (0 is right, counterclockwise)
-            range_size = joint["max"] - joint["min"]
+            # Valid range arc
             start_arc = 90 - joint["max"]
             end_arc = 90 - joint["min"]
             arc_valid = Wedge(
@@ -388,7 +361,7 @@ class ArmVisualizer:
             )
             self.ax_angles.add_patch(arc_valid)
 
-            # Draw current angle indicator
+            # Current angle indicator
             angle_rad = math.radians(90 - joint["current"])
             ind_x = cx + (radius - 0.15) * math.cos(angle_rad)
             ind_y = cy + (radius - 0.15) * math.sin(angle_rad)
@@ -397,7 +370,7 @@ class ArmVisualizer:
             )
             self.ax_angles.scatter(ind_x, ind_y, c=joint["color"], s=50, zorder=5)
 
-            # Draw unlimited angle if different (in red)
+            # Unlimited angle marker (red X if different)
             if abs(joint["current"] - joint["unlimited"]) > 0.1:
                 ul_rad = math.radians(90 - joint["unlimited"])
                 ul_x = cx + radius * math.cos(ul_rad)
@@ -414,8 +387,6 @@ class ArmVisualizer:
             self.ax_angles.text(
                 cx, cy - 2.2, f"{joint['current']:.1f}deg", ha="center", fontsize=10
             )
-
-            # Limit labels
             self.ax_angles.text(
                 cx - radius - 0.3,
                 cy,
@@ -433,19 +404,13 @@ class ArmVisualizer:
                 color="gray",
             )
 
-        # Add info text
+        # Status info
         info_y = 3
         self.ax_angles.text(
-            5,
-            info_y + 1,
-            "Angle Info",
-            ha="center",
-            fontsize=11,
-            fontweight="bold",
+            5, info_y + 1, "Angle Info", ha="center", fontsize=11, fontweight="bold"
         )
 
-        # Check for limit hits
-        limit_hit = any([abs(c - u) > 0.001 for c, u in zip(cmd_deg, unlimited_deg)])
+        limit_hit = any(abs(c - u) > 0.001 for c, u in zip(cmd_deg, unlimited_deg))
         status_color = "red" if limit_hit else "green"
         status_text = "LIMIT HIT!" if limit_hit else "Within Limits"
         self.ax_angles.text(
@@ -458,7 +423,6 @@ class ArmVisualizer:
             fontweight="bold",
         )
 
-        # Show commanded vs unlimited
         self.ax_angles.text(1, info_y - 1, "Commanded:", fontsize=9, color="black")
         self.ax_angles.text(
             1,
@@ -467,7 +431,6 @@ class ArmVisualizer:
             fontsize=8,
             fontfamily="monospace",
         )
-
         self.ax_angles.text(5.5, info_y - 1, "Unlimited:", fontsize=9, color="gray")
         self.ax_angles.text(
             5.5,
@@ -478,46 +441,14 @@ class ArmVisualizer:
             color="gray",
         )
 
-    def update(self):
-        """Update the visualization with current arm state."""
-        # Get current interpolated position
-        ct = time.time()
-        progress = (ct - self.arm.initial_time) / (
-            self.arm.target_time - self.arm.initial_time
-        )
-        progress = np.clip(progress, 0, 1)
-        current_pos = (
-            self.arm.target_pos - self.arm.initial_pos
-        ) * progress + self.arm.initial_pos
-
-        # Compute IK
+    def update(self, current_pos, cmd_deg, unlimited_deg):
+        """Update the visualization."""
+        # Compute IK for visualization
         angles = self.ik(current_pos[0], current_pos[1], current_pos[2])
         if angles is None:
             angles = self.ik(*self.arm.last_commanded_pos)
             if angles is None:
                 return
-
-        # Convert to degrees with limits (same logic as arm.py)
-        cmd_deg = [
-            math.degrees(angles[0]),
-            math.degrees(angles[1]),
-            -math.degrees(angles[2]),
-        ]
-        unlimited_deg = [i for i in cmd_deg]
-        unlimited_deg[1] = 180 - unlimited_deg[1]
-
-        cmd_deg[1] = np.clip(180 - cmd_deg[1], 60, 150)
-        cmd_2_ul = (
-            35
-            if cmd_deg[1] < 90
-            else (55 if cmd_deg[1] > 135 else 0.4469 * cmd_deg[1] - 3.603)
-        )
-        cmd_2_ll = (
-            -30
-            if cmd_deg[1] < 90
-            else (-5 if cmd_deg[1] > 150 else cmd_deg[1] * 0.4166667 - 67.5)
-        )
-        cmd_deg[2] = np.clip(cmd_deg[2], cmd_2_ll, cmd_2_ul)
 
         # Update position history
         self.position_history.append(current_pos.copy())
@@ -533,77 +464,4 @@ class ArmVisualizer:
         self.draw_angle_gauges(cmd_deg, unlimited_deg)
 
         self.fig.canvas.draw_idle()
-        plt.pause(0.01)
-
-    def run(self, update_interval=0.05):
-        """Run the visualization loop."""
-        plt.ion()
-        plt.show()
-
-        try:
-            while plt.fignum_exists(self.fig.number):
-                self.update()
-                time.sleep(update_interval)
-        except KeyboardInterrupt:
-            pass
-
-        plt.ioff()
-        plt.close()
-
-
-# Demo/test mode - mirrors arm.py behavior exactly
-if __name__ == "__main__":
-    import serial
-    from arm import RobotArm
-
-    # Connect to serial port (same as arm.py)
-    serialPort = serial.Serial(port="/dev/cu.usbserial-0001", baudrate=115200)
-
-    # Create arm instance (same as arm.py)
-    arm = RobotArm(0, 0, 0)
-
-    # Create visualizer
-    viz = ArmVisualizer(arm)
-
-    # Same goals as arm.py
-    goals = [
-        (8, 0, 2.5),
-        (8, 0, 8.5),
-    ]
-
-    arm.set_target(*goals[0])
-    goals.pop(0)
-
-    print("Robot Arm Visualizer")
-    print("Controlling arm via serial port")
-    print("-" * 40)
-
-    plt.ion()
-    plt.show()
-
-    try:
-        while plt.fignum_exists(viz.fig.number):
-            # Update arm and get servo commands (same as arm.py)
-            cmd = arm.update()
-
-            # Send commands to serial port (same as arm.py)
-            serialPort.write(f"0{cmd[0]:04d}".encode())
-            serialPort.write(f"1{cmd[1]:04d}".encode())
-            serialPort.write(f"2{cmd[2]:04d}".encode())
-            data = serialPort.readline(), serialPort.readline(), serialPort.readline()
-
-            # Update visualization
-            viz.update()
-
-            # Same logic as arm.py - move to next goal when at target
-            if arm.at_target and len(goals) > 0:
-                print(f"New goal! {goals[0]}")
-                arm.set_target(*goals[0])
-                goals.pop(0)
-
-    except KeyboardInterrupt:
-        print("\nExiting...")
-
-    serialPort.close()
-    plt.ioff()
-    plt.close()
+        plt.pause(0.001)

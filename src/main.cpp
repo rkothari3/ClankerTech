@@ -84,7 +84,7 @@ void loop() {
     if (process_input(cmd)) {
         if (cmd.position < 600 || cmd.position > 2400) return;
 
-        Serial.printf("Recieved command position %d for servo %d\r\n", cmd.position, cmd.servo_id);
+        Serial.printf("G\n", cmd.position, cmd.servo_id);
         servos.writeMicroseconds(cmd.servo_id, cmd.position);
     }
 

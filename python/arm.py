@@ -12,10 +12,10 @@ def printify(x):
 
 class RobotArm:
     IDLE_POS = np.array([6, 0, 10])
-    IN_PER_SEC = 2
+    IN_PER_SEC = 4
     TICK_PER_DEG = 10
 
-    def __init__(self, x, y, orientation):
+    def __init__(self, x, y, orientation, visualize=False):
         self.ik = InverseKinematics(x, y, 0, 3.693, 5.31496, 5.7874)
         self.orientation = orientation
 
@@ -26,6 +26,13 @@ class RobotArm:
         self.initial_time = time.time() - 2
 
         self.last_commanded_pos = self.IDLE_POS
+
+        # Visualization
+        self.visualizer = None
+        if visualize:
+            from visualizer import ArmVisualizer
+
+            self.visualizer = ArmVisualizer(self)
 
     def update(self) -> tuple[float, float, float]:
         ct = time.time()
@@ -68,11 +75,15 @@ class RobotArm:
         servo_pos = [round(i) for i in servo_pos]
         print(printify(target), printify(unlimited_deg), printify(cmd_deg), servo_pos)
 
+        # Update visualization
+        if self.visualizer:
+            self.visualizer.update(target, cmd_deg, unlimited_deg)
+
         return servo_pos
 
     @property
     def at_target(self):
-        return time.time() > self.target_time + 0.5
+        return time.time() > self.target_time + 0.75
 
     def set_target(self, x, y, z):
         target = np.array([x, y, z])
@@ -89,11 +100,12 @@ class RobotArm:
 if __name__ == "__main__":
     serialPort = serial.Serial(port="/dev/cu.usbserial-0001", baudrate=115200)
 
-    arm = RobotArm(0, 0, 0)
+    arm = RobotArm(0, 0, 0, visualize=True)
 
     goals = [
         (8, 0, 2.5),
         (8, 0, 8.5),
+        (8, 0, 10),
     ]
     arm.set_target(*goals[0])
     goals.pop(0)
