@@ -9,12 +9,12 @@ def printify(x):
 
 class RobotArm:
 
-    IDLE_POS = np.array([0, 6, 11])
+    IDLE_POS = np.array([6, 0, 10])
     IN_PER_SEC = 2
     TICK_PER_DEG = 10
 
     def __init__(self, x, y, orientation):
-        self.ik = InverseKinematics(x, y, 0, 3.692, 5.31496, 5.7874)
+        self.ik = InverseKinematics(x, y, 0, 3.693, 5.31496, 5.7874)
         self.orientation = orientation
 
         self.target_pos = self.IDLE_POS.copy()
@@ -41,18 +41,22 @@ class RobotArm:
         # Convert to degrees and add safety constraints
         cmd_deg = [math.degrees(cmd[0]), math.degrees(cmd[1]), -math.degrees(cmd[2])]
         unlimited_deg = [i for i in cmd_deg]
-        cmd_deg[1] = np.clip(cmd_deg[1], 45, 150)
-        cmd_2_ul = 0.6882*cmd_deg[1] - 26.69
-        cmd_2_ll = -20 if cmd_deg[1] < 125 else 0.7500*cmd_deg[1] - 112.1
+        unlimited_deg[1] = 180 - unlimited_deg[1]
+        cmd_deg[1] = np.clip(180 - cmd_deg[1], 60, 150)
+        cmd_2_ul = 35 if cmd_deg[1] < 90 else (55 if cmd_deg[1] > 135 else 0.4469*cmd_deg[1] - 3.603)
+        cmd_2_ll = -30 if cmd_deg[1] < 90 else (-5 if cmd_deg[1] > 150 else cmd_deg[1]*0.4166667 - 67.5)
         cmd_deg[2] = np.clip(cmd_deg[2], cmd_2_ll, cmd_2_ul)
         
+        if any([abs(i - j) > 0.001 for i, j in zip(cmd_deg, unlimited_deg)]):
+            print(f"LIMIT HIT! {cmd_deg} {unlimited_deg}")
+
         servo_pos = [
             (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
-            -(cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
+            (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
             -cmd_deg[2] * self.TICK_PER_DEG + 1500
         ]
         servo_pos = [round(i) for i in servo_pos]
-        print(printify(target), printify(unlimited_deg), printify(cmd_deg))
+        print(printify(target), printify(unlimited_deg), printify(cmd_deg), servo_pos)
 
       
 
@@ -61,8 +65,7 @@ class RobotArm:
     
     @property
     def at_target(self):
-        return time.time() > self.target_time + .25
-
+        return time.time() > self.target_time + .5
 
     def set_target(self, x, y, z):
         target = np.array([x, y, z])
@@ -77,7 +80,17 @@ if __name__ == "__main__":
     serialPort = serial.Serial(port="/dev/cu.usbserial-0001", baudrate=115200)
 
     arm = RobotArm(0, 0, 0)
-    arm.set_target(0, 9, 2.5)
+
+
+    goals = [
+        (8, 0, 2.5),
+        (8, 0, 8.5),
+    ]
+    arm.set_target(*goals[0])
+    goals.pop(0)
+
+
+
 
     while True:
         cmd = arm.update()
@@ -85,7 +98,15 @@ if __name__ == "__main__":
         serialPort.write(f'0{cmd[0]:04d}'.encode())
         serialPort.write(f'1{cmd[1]:04d}'.encode())
         serialPort.write(f'2{cmd[2]:04d}'.encode())
-        print(serialPort.readline(), serialPort.readline(), serialPort.readline())
+        data = serialPort.readline(), serialPort.readline(), serialPort.readline()
+        #print(*data)
+
+        if (arm.at_target and len(goals) > 0):
+            print(f"New goal! {goals[0]}")
+            arm.set_target(*goals[0])
+            goals.pop(0)
+
+
 
 
 
