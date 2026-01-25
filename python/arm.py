@@ -15,7 +15,7 @@ class RobotArm:
     IN_PER_SEC = 4
     TICK_PER_DEG = 10
 
-    def __init__(self, x, y, orientation, visualize=False):
+    def __init__(self, x, y, orientation, visualize=False, scaleElbow=False):
         self.ik = InverseKinematics(x, y, 0, 3.693, 5.31496, 5.7874)
         self.orientation = orientation
 
@@ -27,6 +27,7 @@ class RobotArm:
 
         self.last_commanded_pos = self.IDLE_POS
         self.iteration = 0
+        self.scaleElbow = scaleElbow
 
         # Visualization
         self.visualizer = None
@@ -68,13 +69,21 @@ class RobotArm:
         if any([abs(i - j) > 0.001 for i, j in zip(cmd_deg, unlimited_deg)]):
             print(f"LIMIT HIT! {cmd_deg} {unlimited_deg}")
 
-        servo_pos = [
-            (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
-            (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
-            -cmd_deg[2] * self.TICK_PER_DEG + 1500,
-        ]
+        if self.scaleElbow:
+            servo_pos = [
+                (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
+                (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
+                -(cmd_deg[2] * self.TICK_PER_DEG * 180.0 / 324.0) + 1500,
+            ]
+        else:
+            servo_pos = [
+                (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
+                (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
+                -(cmd_deg[2] * self.TICK_PER_DEG) + 1500,
+            ]
+
         servo_pos = [round(i) for i in servo_pos]
-        print(printify(target), printify(unlimited_deg), printify(cmd_deg), servo_pos)
+        # print(printify(target), printify(unlimited_deg), printify(cmd_deg), servo_pos)
 
         # Update visualization
         if self.iteration % 10 == 0 and self.visualizer:
@@ -102,32 +111,45 @@ class RobotArm:
 if __name__ == "__main__":
     serialPort = serial.Serial(port="/dev/cu.usbserial-0001", baudrate=115200)
 
-    arm = RobotArm(0, 0, 0, visualize=False)
+    black = RobotArm(0, 0, 0, visualize=False)
+    white = RobotArm(0, 0, 0, visualize=False, scaleElbow=True)
 
-    goals = [
+    whitegoals = [
         (8, 0, 2.5),
         (8, 0, 8.5),
-        (8, 0, 10),
     ]
-    arm.set_target(*goals[0])
-    goals.pop(0)
+    blackgoals = [
+        (8, 0, 2.5),
+        (8, 0, 8.5),
+    ]
+    white.set_target(
+        *whitegoals.pop(0),
+    )
+    black.set_target(*blackgoals.pop(0))
 
     while True:
         start = time.time()
-        cmd = arm.update()
+        cmd = black.update()
         # print(cmd)
         serialPort.write(f"0{cmd[0]:04d}".encode())
         serialPort.write(f"1{cmd[1]:04d}".encode())
         serialPort.write(f"2{cmd[2]:04d}".encode())
-        data = serialPort.readline(), serialPort.readline(), serialPort.readline()
+
+        cmd = white.update()
+        serialPort.write(f"4{cmd[0]:04d}".encode())
+        serialPort.write(f"5{cmd[1]:04d}".encode())
+        serialPort.write(f"6{cmd[2]:04d}".encode())
+        _ = [serialPort.readline() for _ in range(6)]
         # print(*data)
 
-        if arm.at_target and len(goals) > 0:
-            print(f"New goal! {goals[0]}")
-            arm.set_target(*goals[0])
-            goals.pop(0)
+        if white.at_target and len(whitegoals) > 0:
+            print(f"New goal! {whitegoals[0]}")
+            white.set_target(*whitegoals.pop(0))
+        if black.at_target and len(blackgoals) > 0:
+            print(f"New goal! {blackgoals[0]}")
+            black.set_target(*blackgoals.pop(0))
 
-        wait = 0.02 - (time.time() - start)
+        wait = (1.0 / 100.0) - (time.time() - start)
         if wait > 0:
             time.sleep(wait)
-            print(f"waiting for {wait:.3f} seconds")
+            # print(f"waiting for {wait:.3f} seconds")
