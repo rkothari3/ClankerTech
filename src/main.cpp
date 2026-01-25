@@ -5,7 +5,7 @@
 int bytes_to_read = 0;
 int servo_being_read = -1;
 int servo_commanded_position = 0;
-const int num_servos = 8;
+const int num_servos = 10;
 unsigned long last_read = 0;
 
 Adafruit_PWMServoDriver servos = Adafruit_PWMServoDriver();

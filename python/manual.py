@@ -255,7 +255,7 @@ class LimitCalibrationUI:
         try:
             # Send black arm commands
             self.serial_port.write(f"0{black_servo0:04d}".encode())
-            self.serial_port.write(f"1{black_servo1:04d}".encode())
+            self.serial_port.write(f"9{black_servo1:04d}".encode())
             self.serial_port.write(f"2{black_servo2:04d}".encode())
             print(
                 f"Sending black servos: {black_servo0}, {black_servo1}, {black_servo2}"
@@ -264,7 +264,7 @@ class LimitCalibrationUI:
                 self.serial_port.readline()
 
             # Send white arm commands
-            self.serial_port.write(f"4{white_servo0:04d}".encode())
+            self.serial_port.write(f"8{white_servo0:04d}".encode())
             self.serial_port.write(f"5{white_servo1:04d}".encode())
             self.serial_port.write(f"6{white_servo2:04d}".encode())
             print(

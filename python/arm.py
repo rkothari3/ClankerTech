@@ -73,13 +73,13 @@ class RobotArm:
             servo_pos = [
                 (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
                 (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
-                -(cmd_deg[2] * self.TICK_PER_DEG * 180.0 / 324.0) + 1500,
+                -(cmd_deg[2] * self.TICK_PER_DEG * 180.0 / 324.0) + 1575.55556,
             ]
         else:
             servo_pos = [
                 (cmd_deg[0] - self.orientation) * self.TICK_PER_DEG + 1500,
                 (cmd_deg[1] - 90) * self.TICK_PER_DEG + 1500,
-                -(cmd_deg[2] * self.TICK_PER_DEG) + 1500,
+                -(cmd_deg[2] * self.TICK_PER_DEG) + 1636,
             ]
 
         servo_pos = [round(i) for i in servo_pos]
@@ -122,9 +122,7 @@ if __name__ == "__main__":
         (8, 0, 2.5),
         (8, 0, 8.5),
     ]
-    white.set_target(
-        *whitegoals.pop(0),
-    )
+    white.set_target(*whitegoals.pop(0))
     black.set_target(*blackgoals.pop(0))
 
     while True:
@@ -132,21 +130,21 @@ if __name__ == "__main__":
         cmd = black.update()
         # print(cmd)
         serialPort.write(f"0{cmd[0]:04d}".encode())
-        serialPort.write(f"1{cmd[1]:04d}".encode())
+        serialPort.write(f"9{cmd[1]:04d}".encode())
         serialPort.write(f"2{cmd[2]:04d}".encode())
 
         cmd = white.update()
-        serialPort.write(f"4{cmd[0]:04d}".encode())
+        serialPort.write(f"8{cmd[0]:04d}".encode())
         serialPort.write(f"5{cmd[1]:04d}".encode())
         serialPort.write(f"6{cmd[2]:04d}".encode())
         _ = [serialPort.readline() for _ in range(6)]
         # print(*data)
 
         if white.at_target and len(whitegoals) > 0:
-            print(f"New goal! {whitegoals[0]}")
+            print(f"New white goal! {whitegoals[0]}")
             white.set_target(*whitegoals.pop(0))
         if black.at_target and len(blackgoals) > 0:
-            print(f"New goal! {blackgoals[0]}")
+            print(f"New black goal! {blackgoals[0]}")
             black.set_target(*blackgoals.pop(0))
 
         wait = (1.0 / 100.0) - (time.time() - start)
